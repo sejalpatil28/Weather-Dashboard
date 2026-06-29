@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container { width: 100%; max-width: 720px; }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 2rem;
+    }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: #1e3a5f; display: flex;
+      align-items: center; justify-content: center;
+    }
+    .logo i { font-size: 22px; color: #60a5fa; }
+    .header h1 { font-size: 22px; font-weight: 600; }
+    .header p  { font-size: 13px; color: #64748b; margin-top: 2px; }
+
+    /* ── Search ── */
+    .search-row { display: flex; gap: 10px; margin-bottom: .5rem; }
+    .search-row input {
+      flex: 1; padding: 0 16px; height: 44px;
+      background: #1e2233; border: 1px solid #2d3748;
+      border-radius: 10px; color: #e2e8f0;
+      font-size: 15px; outline: none; transition: border-color .2s;
+    }
+    .search-row input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    .search-row input::placeholder { color: #475569; }
+    .btn {
+      height: 44px; padding: 0 20px; border-radius: 10px;
+      border: none; background: #2563eb; color: #fff;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
+      transition: background .15s; white-space: nowrap;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .hint {
+      font-size: 12px; color: #475569; margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .hint i { font-size: 13px; }
+
+    /* ── Quick chips ── */
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+    .chip {
+      padding: 5px 14px; border-radius: 99px;
+      background: #1e2233; border: 1px solid #2d3748;
+      font-size: 12px; color: #94a3b8; cursor: pointer;
+      transition: all .15s;
+    }
+    .chip:hover { border-color: #3b82f6; color: #60a5fa; background: #1e3a5f; }
+
+    /* ── Unit toggle ── */
+    .unit-toggle { display: flex; gap: 6px; margin-bottom: 1.5rem; }
+    .unit-btn {
+      padding: 5px 14px; border-radius: 99px;
+      border: 1px solid #2d3748; background: transparent;
+      color: #64748b; font-size: 13px; cursor: pointer;
+      transition: all .15s;
+    }
+    .unit-btn.active {
+      background: #1e3a5f; border-color: #3b82f6; color: #60a5fa; font-weight: 600;
+    }
+
+    /* ── Error ── */
+    .error-box {
+      background: #2d1515; border: 1px solid #7f1d1d;
+      border-radius: 10px; padding: 12px 16px;
+      color: #fca5a5; font-size: 14px;
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Disambiguation picker ── */
+    .picker-box {
+      background: #1e2233; border: 1px solid #2d3748;
+      border-radius: 14px; padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .picker-title {
+      font-size: 13px; color: #94a3b8; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .picker-title i { color: #60a5fa; }
+    .picker-list { display: flex; flex-direction: column; gap: 6px; }
+    .picker-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-radius: 10px;
+      background: #161a26; border: 1px solid #232838;
+      cursor: pointer; transition: all .15s;
+    }
+    .picker-item:hover { border-color: #3b82f6; background: #1a2238; }
+    .picker-flag { font-size: 22px; line-height: 1; }
+    .picker-text { flex: 1; min-width: 0; }
+    .picker-city { font-size: 14px; font-weight: 600; display: block; }
+    .picker-region { font-size: 12px; color: #64748b; display: block; margin-top: 1px; }
+    .picker-coords { font-size: 11px; color: #475569; white-space: nowrap; }
+
+    /* ── Loading ── */
+    .loading {
+      text-align: center; padding: 4rem;
+      color: #475569; display: flex;
+      flex-direction: column; align-items: center; gap: 14px;
+    }
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid #2d3748;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Hero card ── */
+    .hero {
+      background: linear-gradient(135deg, #1e2233 0%, #1a2744 100%);
+      border: 1px solid #2d3748;
+      border-radius: 16px; padding: 1.75rem;
+      display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .city-name { font-size: 26px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .city-flag { font-size: 22px; }
+    .country   { font-size: 13px; color: #64748b; margin-top: 3px; }
+    .condition { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .cond-icon { font-size: 26px; }
+    .cond-text { font-size: 15px; color: #94a3b8; text-transform: capitalize; }
+    .feels     { font-size: 13px; color: #475569; margin-top: 5px; }
+    .temp-big  { font-size: 68px; font-weight: 700; line-height: 1; color: #60a5fa; }
+    .temp-unit { font-size: 26px; color: #475569; align-self: flex-end; margin-bottom: 8px; }
+
+    /* ── Metric cards ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 1rem;
+    }
+    .card {
+      background: #1e2233; border: 1px solid #2d3748;
+      border-radius: 14px; padding: 1.1rem;
+    }
+    .card-label {
+      font-size: 12px; color: #475569;
+      display: flex; align-items: center; gap: 6px;
+      margin-bottom: 8px;
+    }
+    .card-label i { font-size: 15px; }
+    .card-value { font-size: 24px; font-weight: 700; }
+    .card-sub   { font-size: 12px; color: #64748b; margin-top: 4px; }
+
+    /* ── Humidity bar ── */
+    .bar-card {
+      background: #1e2233; border: 1px solid #2d3748;
+      border-radius: 14px; padding: 1.1rem 1.4rem;
+      margin-bottom: 1rem;
+    }
+    .bar-label {
+      font-size: 13px; color: #475569;
+      display: flex; align-items: center; gap: 7px;
+      margin-bottom: 10px;
+    }
+    .bar-track {
+      height: 7px; background: #2d3748;
+      border-radius: 99px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #3b82f6, #06b6d4);
+      transition: width .7s ease;
+    }
+    .bar-ends {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: #475569; margin-top: 5px;
+    }
+
+    /* ── Sun & extra row ── */
+    .row2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 1.5rem;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      display: flex; justify-content: space-between; flex-wrap: wrap;
+      gap: 8px; font-size: 12px; color: #334155; padding-top: .5rem;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo"><i class="ti ti-cloud-storm"></i></div>
+    <div>
+      <h1>Weather Dashboard</h1>
+      <p>Live data · Fetch API · async/await · Open-Meteo REST</p>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="search-row">
+    <input type="text" id="cityInput" placeholder="Search city — e.g. Sydney, Cambridge, Springfield…" autocomplete="off"/>
+    <button class="btn" id="searchBtn" onclick="searchWeather()">
+      <i class="ti ti-search"></i> Search
+    </button>
+  </div>
+  <div class="hint"><i class="ti ti-info-circle"></i> Tip: if a name is shared by several places, you'll get a picker — or type "City, Country" to jump straight there.</div>
+
+  <!-- Quick cities (some intentionally ambiguous, to show the picker in action) -->
+  <div class="chips">
+    <span class="chip" onclick="quickSearch('London')">📍 London</span>
+    <span class="chip" onclick="quickSearch('Sydney')">📍 Sydney</span>
+    <span class="chip" onclick="quickSearch('Cambridge')">📍 Cambridge</span>
+    <span class="chip" onclick="quickSearch('Springfield')">📍 Springfield</span>
+    <span class="chip" onclick="quickSearch('Mumbai')">📍 Mumbai</span>
+    <span class="chip" onclick="quickSearch('Sydney, Canada')">📍 Sydney, Canada</span>
+  </div>
+
+  <!-- Unit toggle -->
+  <div class="unit-toggle">
+    <button class="unit-btn active" id="btnC" onclick="setUnit('C')">°C</button>
+    <button class="unit-btn"        id="btnF" onclick="setUnit('F')">°F</button>
+  </div>
+
+  <!-- Error -->
+  <div id="errorBox" class="error-box hidden">
+    <i class="ti ti-alert-circle"></i>
+    <span id="errorMsg"></span>
+  </div>
+
+  <!-- Disambiguation picker -->
+  <div id="pickerBox" class="picker-box hidden">
+    <div class="picker-title"><i class="ti ti-map-pin"></i> <span id="pickerTitle"></span></div>
+    <div class="picker-list" id="pickerList"></div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loadingBox" class="loading hidden">
+    <div class="spinner"></div>
+    <span id="loadingMsg">Fetching weather data…</span>
+  </div>
+
+  <!-- Weather content -->
+  <div id="weatherContent" class="hidden">
+
+    <!-- Hero -->
+    <div class="hero">
+      <div>
+        <div class="city-name"><span class="city-flag" id="cityFlag"></span><span id="cityDisplay"></span></div>
+        <div class="country"   id="countryDisplay"></div>
+        <div class="condition">
+          <span class="cond-icon" id="condIcon"></span>
+          <span class="cond-text" id="condText"></span>
+        </div>
+        <div class="feels" id="feelsLike"></div>
+      </div>
+      <div style="display:flex; align-items:flex-end; gap:6px">
+        <div class="temp-big"  id="tempVal"></div>
+        <div class="temp-unit" id="tempUnit">°C</div>
+      </div>
+    </div>
+
+    <!-- 4 metric cards -->
+    <div class="grid">
+      <div class="card">
+        <div class="card-label"><i class="ti ti-droplet"></i> Humidity</div>
+        <div class="card-value" id="humidity">—</div>
+        <div class="card-sub"   id="humidDesc">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><i class="ti ti-wind"></i> Wind speed</div>
+        <div class="card-value" id="windSpeed">—</div>
+        <div class="card-sub"   id="windDir">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><i class="ti ti-eye"></i> Visibility</div>
+        <div class="card-value" id="visibility">—</div>
+        <div class="card-sub">km</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><i class="ti ti-gauge"></i> Pressure</div>
+        <div class="card-value" id="pressure">—</div>
+        <div class="card-sub">hPa</div>
+      </div>
+    </div>
+
+    <!-- Humidity bar -->
+    <div class="bar-card">
+      <div class="bar-label"><i class="ti ti-droplet"></i> Humidity level</div>
+      <div class="bar-track"><div class="bar-fill" id="humidBar" style="width:0%"></div></div>
+      <div class="bar-ends"><span>0% Dry</span><span>50% Comfortable</span><span>100% Humid</span></div>
+    </div>
+
+    <!-- Sun + extra -->
+    <div class="row2">
+      <div class="card">
+        <div class="card-label"><i class="ti ti-sunrise"></i> Sunrise</div>
+        <div class="card-value" style="font-size:18px" id="sunrise">—</div>
+        <div class="card-sub">local time</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><i class="ti ti-sunset"></i> Sunset</div>
+        <div class="card-value" style="font-size:18px" id="sunset">—</div>
+        <div class="card-sub">local time</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><i class="ti ti-thermometer"></i> Min / Max</div>
+        <div class="card-value" style="font-size:16px" id="minMax">—</div>
+        <div class="card-sub">today</div>
+      </div>
+      <div class="card">
+        <div class="card-label"><i class="ti ti-cloud"></i> Cloud cover</div>
+        <div class="card-value" id="cloudiness">—</div>
+        <div class="card-sub">%</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>⚡ Open-Meteo API · Free · No API key required</span>
+      <span id="lastUpdated"></span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  /* 
+     CONFIG
+  */
+  const GEO_URL     = 'https://geocoding-api.open-meteo.com/v1/search';
+  const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
+
+  let currentUnit = 'C';
+  let cachedData  = null;
+
+  /* ══════════════
+     UNIT HELPERS
+    ══════════════ */
+  const toF        = c  => Math.round(c * 9 / 5 + 32);
+  const display    = c  => currentUnit === 'C' ? Math.round(c) : toF(c);
+
+  function setUnit(u) {
+    currentUnit = u;
+    document.getElementById('btnC').classList.toggle('active', u === 'C');
+    document.getElementById('btnF').classList.toggle('active', u === 'F');
+    if (cachedData) renderWeather(cachedData);
+  }
+
+  /* ════════════════
+     WEATHER HELPERS
+     ═══════════════ */
+  function windLabel(deg) {
+    return ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8];
+  }
+
+  function humidDesc(h) {
+    if (h < 30) return 'Very dry';
+    if (h < 50) return 'Comfortable';
+    if (h < 70) return 'Moderate';
+    return 'Very humid';
+  }
+
+  function weatherEmoji(code) {
+    if (code === 0)          return '☀️';
+    if (code <= 2)           return '⛅';
+    if (code <= 3)           return '☁️';
+    if (code <= 48)          return '🌫️';
+    if (code <= 67)          return '🌧️';
+    if (code <= 77)          return '❄️';
+    if (code <= 82)          return '🌦️';
+    if (code <= 99)          return '⛈️';
+    return '🌤️';
+  }
+
+  function weatherDesc(code) {
+    const m = {
+      0:'Clear sky', 1:'Mainly clear', 2:'Partly cloudy', 3:'Overcast',
+      45:'Foggy', 48:'Icy fog', 51:'Light drizzle', 53:'Drizzle',
+      55:'Heavy drizzle', 61:'Light rain', 63:'Moderate rain', 65:'Heavy rain',
+      71:'Light snow', 73:'Moderate snow', 75:'Heavy snow',
+      80:'Light showers', 81:'Showers', 82:'Heavy showers',
+      95:'Thunderstorm', 96:'Thunderstorm + hail', 99:'Severe thunderstorm'
+    };
+    return m[code] || 'Cloudy';
+  }
+
+  function fmtTime(iso) {
+    return new Date(iso).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+  }
+
+  // Convert an ISO-3166 alpha-2 country code (e.g. "AU") into its flag emoji.
+  function countryFlag(code) {
+    if (!code || code.length !== 2) return '🌐';
+    return code.toUpperCase().replace(/./g, ch => String.fromCodePoint(ch.charCodeAt(0) + 127397));
+  }
+
+  function latLabel(lat) { return `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}`; }
+  function lonLabel(lon) { return `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`; }
+
+  /* ═══════════════════════════════════════════════
+     UI STATE
+  ═══════════════════════════════════════════════ */
+  const $ = id => document.getElementById(id);
+
+  function showError(msg) {
+    $('errorMsg').textContent = msg;
+    $('errorBox').classList.remove('hidden');
+    $('loadingBox').classList.add('hidden');
+    $('weatherContent').classList.add('hidden');
+  }
+
+  function showLoading(msg) {
+    $('errorBox').classList.add('hidden');
+    $('pickerBox').classList.add('hidden');
+    $('loadingMsg').textContent = msg || 'Fetching weather data…';
+    $('loadingBox').classList.remove('hidden');
+    $('weatherContent').classList.add('hidden');
+  }
+
+  function hidePicker() { $('pickerBox').classList.add('hidden'); }
+
+  /* ═══════════════════════════════════════════════
+     DISAMBIGUATION PICKER
+     Shown whenever a place name matches more than one
+     location, so the right country is never guessed.
+  ═══════════════════════════════════════════════ */
+  function showPicker(results, query) {
+    const list = $('pickerList');
+    list.innerHTML = '';
+
+    results.slice(0, 8).forEach(r => {
+      const region = [r.admin1, r.country].filter(Boolean).join(', ');
+      const item = document.createElement('div');
+      item.className = 'picker-item';
+      item.innerHTML = `
+        <span class="picker-flag">${countryFlag(r.country_code)}</span>
+        <span class="picker-text">
+          <span class="picker-city">${r.name}</span>
+          <span class="picker-region">${region || 'Unknown region'}</span>
+        </span>
+        <span class="picker-coords">${latLabel(r.latitude)}, ${lonLabel(r.longitude)}</span>
+      `;
+      item.addEventListener('click', () => {
+        hidePicker();
+        loadWeatherFor(r);
+      });
+      list.appendChild(item);
+    });
+
+    $('pickerTitle').textContent = `${results.length} places match "${query}" — pick one`;
+    $('errorBox').classList.add('hidden');
+    $('loadingBox').classList.add('hidden');
+    $('weatherContent').classList.add('hidden');
+    $('pickerBox').classList.remove('hidden');
+  }
+
+  /* ═════════════════════
+     RENDER
+     ═════════════════════ */
+  function renderWeather(d) {
+    const u = currentUnit;
+    $('cityFlag').textContent       = countryFlag(d.countryCode);
+    $('cityDisplay').textContent    = d.city;
+    $('countryDisplay').textContent = `${[d.region, d.country].filter(Boolean).join(', ')}  ·  ${latLabel(d.lat)} ${lonLabel(d.lon)}`;
+    $('tempVal').textContent        = display(d.temp);
+    $('tempUnit').textContent       = `°${u}`;
+    $('feelsLike').textContent      = `Feels like ${display(d.feels)}°${u}`;
+    $('condIcon').textContent       = weatherEmoji(d.code);
+    $('condText').textContent       = weatherDesc(d.code);
+
+    $('humidity').textContent       = d.humidity + '%';
+    $('humidDesc').textContent      = humidDesc(d.humidity);
+    $('humidBar').style.width       = d.humidity + '%';
+
+    $('windSpeed').textContent      = Math.round(d.wind) + ' km/h';
+    $('windDir').textContent        = windLabel(d.windDir) + ' wind';
+
+    $('visibility').textContent     = (d.visibility / 1000).toFixed(1);
+    $('pressure').textContent       = Math.round(d.pressure);
+    $('cloudiness').textContent     = d.clouds;
+
+    $('minMax').textContent         = `${display(d.tempMin)}° / ${display(d.tempMax)}°${u}`;
+    $('sunrise').textContent        = fmtTime(d.sunrise);
+    $('sunset').textContent         = fmtTime(d.sunset);
+
+    $('lastUpdated').textContent    = 'Updated ' + new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+
+    $('errorBox').classList.add('hidden');
+    $('pickerBox').classList.add('hidden');
+    $('loadingBox').classList.add('hidden');
+    $('weatherContent').classList.remove('hidden');
+  }
+
+    /*
+     GEOCODING (with an English-name fallback)
+     Some places have no English-translated entry in
+     Open-Meteo's DB, so language=en alone returns zero
+     results even though the place exists. Retrying
+     without the language filter catches those. */
+  async function geocode(name) {
+    const tryFetch = async (useLanguage) => {
+      const url = `${GEO_URL}?name=${encodeURIComponent(name)}&count=10&format=json` +
+                  (useLanguage ? '&language=en' : '');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Geocoding failed (HTTP ${res.status}). Check your internet connection.`);
+      const json = await res.json();
+      return json.results || [];
+    };
+
+    let results = await tryFetch(true);
+    if (results.length === 0) results = await tryFetch(false);
+    return results;
+  }
+
+  /* 
+       WEATHER FETCH FOR A CHOSEN GEOCODING RESULT
+  */
+  async function loadWeatherFor(geo) {
+    showLoading('Fetching weather data…');
+    const btn = $('searchBtn');
+    btn.disabled = true;
+
+    try {
+      const { latitude: lat, longitude: lon, name, country, country_code, admin1 } = geo;
+
+      const params = new URLSearchParams({
+        latitude:  lat,
+        longitude: lon,
+        current:   [
+          'temperature_2m', 'apparent_temperature',
+          'relative_humidity_2m', 'wind_speed_10m',
+          'wind_direction_10m', 'weather_code',
+          'visibility', 'surface_pressure', 'cloud_cover'
+        ].join(','),
+        daily:         'temperature_2m_max,temperature_2m_min,sunrise,sunset',
+        timezone:      'auto',
+        forecast_days: 1
+      });
+
+      const wxRes = await fetch(`${WEATHER_URL}?${params}`);
+      if (!wxRes.ok) throw new Error(`Weather service error (HTTP ${wxRes.status}). Try again.`);
+
+      const wx = await wxRes.json();
+      const c  = wx.current;
+
+      cachedData = {
+        city: name, country, countryCode: country_code, region: admin1, lat, lon,
+        temp:       c.temperature_2m,
+        feels:      c.apparent_temperature,
+        humidity:   c.relative_humidity_2m,
+        wind:       c.wind_speed_10m,
+        windDir:    c.wind_direction_10m,
+        code:       c.weather_code,
+        visibility: c.visibility,
+        pressure:   c.surface_pressure,
+        clouds:     c.cloud_cover,
+        tempMax:    wx.daily.temperature_2m_max[0],
+        tempMin:    wx.daily.temperature_2m_min[0],
+        sunrise:    wx.daily.sunrise[0],
+        sunset:     wx.daily.sunset[0]
+      };
+
+      renderWeather(cachedData);
+
+    } catch (err) {
+      showError(err.message || 'Something went wrong. Check your connection and try again.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* 
+     MAIN SEARCH FLOW
+     1. Geocode the typed name (count=10, not 1) so every
+        same-named place is on the table, not just the
+        single most-populous one.
+     2. If the person typed "City, Country" (or "City, State"),
+        filter the matches down using that qualifier.
+     3. Exactly one match left → load it directly.
+        More than one → show the picker, never guess.  */
+  async function searchWeather() {
+    const rawInput = $('cityInput').value.trim();
+    if (!rawInput) { showError('Enter a city name first.'); return; }
+
+    const btn = $('searchBtn');
+    btn.disabled = true;
+    showLoading('Looking up that place…');
+
+    try {
+      const parts      = rawInput.split(',').map(s => s.trim()).filter(Boolean);
+      const cityQuery  = parts[0];
+      const qualifier  = parts.slice(1).join(' ').toLowerCase();
+
+      let results = await geocode(cityQuery);
+
+      if (results.length === 0) {
+        throw new Error(`No place found for "${cityQuery}". Check the spelling, or try "City, Country" (e.g. "Sydney, Australia").`);
+      }
+
+      if (qualifier) {
+        const filtered = results.filter(r =>
+          (r.country && r.country.toLowerCase().includes(qualifier)) ||
+          (r.country_code && r.country_code.toLowerCase() === qualifier) ||
+          (r.admin1 && r.admin1.toLowerCase().includes(qualifier))
+        );
+        if (filtered.length > 0) results = filtered;
+      }
+
+      if (results.length === 1) {
+        await loadWeatherFor(results[0]);
+      } else {
+        showPicker(results, cityQuery);
+      }
+
+    } catch (err) {
+      showError(err.message || 'Something went wrong. Check your connection and try again.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function quickSearch(city) {
+    $('cityInput').value = city;
+    searchWeather();
+  }
+
+  /* ── Enter key support ── */
+  $('cityInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') searchWeather();
+  });
+
+  /* ── Auto-load on start ── */
+  quickSearch('Mumbai');
+</script>
+</body>
+</html>
